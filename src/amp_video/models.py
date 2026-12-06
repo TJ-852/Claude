@@ -86,7 +86,7 @@ class BatchManifest(BaseModel):
         """Pydantic model configuration."""
         json_schema_extra = {
             "example": {
-                "tag": "sunlife-pilot-batch-1",
+                "tag": "client-pilot-batch-1",
                 "timestamp": "2025-10-31T14:30:45Z",
                 "results": [
                     {

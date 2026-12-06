@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "amp-video-automation"
 version = "0.1.0"
-description = "AMP Video Automation Toolkit - Batch video generation with TTS and AI avatars"
+description = "RETIRED - experimental batch avatar-video toolkit, superseded and unmaintained"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
@@ -14,7 +14,7 @@ authors = [
 ]
 keywords = ["video", "automation", "tts", "avatar", "heygen", "elevenlabs"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 7 - Inactive",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3.11",

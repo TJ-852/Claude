@@ -1,6 +1,36 @@
-# AMP Video Automation Toolkit
+# AMP Video Automation Toolkit - RETIRED
 
-A production-ready Python toolkit for batch-generating personalized AI avatar videos with text-to-speech across multiple languages, plus intelligent video translation with style adaptation.
+> **Status: retired, 6 December 2026. Do not build on this.**
+>
+> This was an experimental Python CLI for batch-generating avatar videos from a CSV:
+> render a script from a template, synthesize speech from it, drive an avatar from that
+> audio, download the result. A later addition transcribed and translated an existing
+> video through the same path.
+>
+> It is retired for two reasons.
+>
+> **1. The production model moved on.** Current video production is built around a
+> different approach and is maintained in the live product, not here. The design this
+> repo encodes is no longer the one in use, so updating it in place would mean rewriting
+> every provider and pipeline module against a model it was not shaped for.
+>
+> **2. It never worked end to end.** The avatar step passes the provider a `file://`
+> URL (`LocalStore.public_url`), which a hosted API cannot fetch, so no batch in this
+> repo has ever produced a video. Separately, `config.py` calls `Settings()` at import
+> time with required keys, so the package cannot be imported at all without a populated
+> `.env`; that breaks the CLI and two of the three test files before any test runs.
+>
+> Localisation and translation are handled elsewhere. The `translate` module here is
+> superseded and is not a reference for it.
+>
+> History is kept for reference only. Nothing here is maintained, and the documentation
+> below this notice describes intent that was never verified against a working run.
+> Read it as a record of what was planned, not of what the code does.
+
+---
+
+An experimental Python toolkit for batch-generating AI avatar videos with text-to-speech,
+plus a video translation pipeline with style adaptation. Never completed; see above.
 
 ## What It Does
 
@@ -142,7 +172,7 @@ Execute TTS → Avatar → Export:
 ```bash
 python -m amp_video.cli run data/input/samples.csv \
   --concurrency 3 \
-  --tag "sunlife-pilot-batch-1"
+  --tag "client-pilot-batch-1"
 ```
 
 **Options:**
@@ -239,7 +269,7 @@ output/2025-10-31T14-30-45Z/
 
 ```json
 {
-  "tag": "sunlife-pilot-batch-1",
+  "tag": "client-pilot-batch-1",
   "timestamp": "2025-10-31T14:30:45Z",
   "results": [
     {
