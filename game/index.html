@@ -9,6 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0a12">
 <title>Satie</title>
+<meta name="description" content="A one-tap arcade game that plays Erik Satie's Gymnopédie No. 1 as you play.">
+<meta property="og:title" content="Satie">
+<meta property="og:description" content="A one-tap arcade game that plays Erik Satie's Gymnopédie No. 1 as you play. Can you finish the piece?">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
@@ -230,6 +235,37 @@
     #combo{font-size:11px}#milestone{font-size:15px;letter-spacing:1px}#chest{font-size:9px}
     #msg h1.brand .logo{width:120px}.wordmark .logo{width:60px}
   }
+  /* The game-over and title screens scroll by touch, no line can be squeezed into its neighbour, and the way back in stays on screen */
+  #msg{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #msg>*,#more>*{flex-shrink:0}
+  #msg .rankline{min-height:auto}
+  .cta-row{position:sticky;bottom:0;z-index:2;width:100%;margin-top:10px;padding:8px 0 8px;background:#0b0b14}
+  .cta-row::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:22px;pointer-events:none;
+    background:linear-gradient(rgba(11,11,20,0),#0b0b14)}
+  .cta-row button:not(#againBtn){background:#1c1d28}
+  #tally{line-height:1.6}
+  #chal{color:#ffd23f;opacity:.95;font-weight:700}
+  /* The sound button lives at the top: in the corner on the title and game-over screens, clear of their buttons, and
+     in the centre during play, out of the thumbs' way. Still one tap, no longer under the taps. */
+  #snd{top:max(12px,calc(var(--sat) + 8px));bottom:auto}
+  body.play #snd{top:max(40px,calc(var(--sat) + 30px));right:auto;left:50%;transform:translateX(-50%);
+    width:32px;height:32px;min-height:0;opacity:.45}
+  body.play #snd svg{width:15px;height:15px}
+  /* watch-sized screens, last so that nothing above overrides them */
+  @media (max-width:290px){
+    #msg{padding:8px}
+    #msg .epi{font-size:11px;margin-top:4px}
+    .epi .src,#msg .tip,#msg .music span{display:none}
+    .score{font-size:20px}
+    #lives{font-size:9px;margin-top:3px;letter-spacing:1px}
+    #quest,#zen,#nextgoal,#gchip,#tierhud{display:none}
+    #coach{font-size:8px;letter-spacing:.5px}
+    #furn{font-size:8px}
+    #snd{top:4px;right:4px;width:24px;height:24px;min-height:0}#snd svg{width:12px;height:12px}
+    body.play #snd{top:4px;width:20px;height:20px}
+    .cta-row{padding:5px 0 4px;margin-top:5px}
+    #tally{line-height:1.45}
+  }
 </style>
 </head>
 <body>
@@ -425,10 +461,14 @@ const SKINS=[
   {name:'Mirror',   dot:'#ffffff',arc:'#dfe6ff',unlock:3003},
   {name:'Velvet',   dot:'#efe2d2',arc:'#a88e7c',unlock:0,secret:'pulseVelvet'},  // hidden: seven perfects in a row (Satie's seven identical velvet suits)
   {name:'Ivory',    dot:'#ffffff',arc:'#f3e6c4',unlock:0,secret:'pulseGymno'},   // hidden: the whole piece, all 116 notes, without a slip
+  {name:'Candle',   dot:'#fff3d6',arc:'#ffb347',unlock:0,streak:3},    // streak rewards: three, seven and fourteen days in a row, kept once earned
+  {name:'Absinthe', dot:'#f4ffd6',arc:'#c6f03c',unlock:0,streak:7},
+  {name:'Nocturne', dot:'#e6e9ff',arc:'#7d8bff',unlock:0,streak:14},
+  {name:'Chat Noir',dot:'#ffd23f',arc:'#e8443a',unlock:0,asc:5},       // Ascension 5
 ];
 // the ladder is spaced by how far players really get: a first run lands near 150, an expert near 2000
 function tierFor(s){ return s>=3003?'PALINDROME':s>=2000?'MAESTRO':s>=1200?'VIRTUOSO':s>=750?'SOLOIST':s>=400?'ACCOMPANIST':s>=150?'STUDENT':'LISTENER'; }   // ranks are a musician's, not a marksman's
-const ASC=[500,1000,2000,4000,8000,16000];
+const ASC=[500,1000,2000,4000,8000,16000,32000,64000,128000];
 function ascRank(lt){ let r=0; ASC.forEach(t=>{ if(lt>=t) r++; }); return r; }
 const PHASE_COLS=['#5ac8ff','#b46bff','#ff7a45','#7CFC9E','#ffd23f','#ff4d6d'];
 const MILESTONES=[50,150,400,750,1200,2000,3003];
@@ -460,8 +500,10 @@ let skinIdx=Math.min(SKINS.length-1,+(localStorage.pulseSkin||0));
 let owned=null; try{ owned=JSON.parse(localStorage.pulseOwned||'null'); }catch(e){}
 if(!Array.isArray(owned)){ owned=[1,2,3,4].filter(i=>best>=[0,25,60,120,250][i]);
   try{ localStorage.pulseOwned=JSON.stringify(owned); }catch(e){} }
+let streakMax=Math.max(+(localStorage.pulseStreakMax||0),streak);   // the longest streak ever reached: its rewards are kept
 function unlocked(i){ const sk=SKINS[i];
   if(sk.secret) return localStorage[sk.secret]==='1';
+  if(sk.streak) return streakMax>=sk.streak;
   return sk.asc ? ascRank(lifetime)>=sk.asc : (owned.includes(i) || best>=sk.unlock); }
 if(!unlocked(skinIdx)) skinIdx=0;
 function skin(){ return SKINS[skinIdx]; }
@@ -474,15 +516,18 @@ function refreshMeta(){
   const streakBit = streak>0 && !playedToday
     ? `🔥 <b>Day ${streak}</b> — play today to keep it!`
     : `🔥 ${streak||0}`;
+  const nextS=SKINS.find(s=>s.streak&&s.streak>streakMax);   // what the streak is climbing toward
+  const nextHint = nextS&&streak>0 ? ` <span style="opacity:.6">(day ${nextS.streak}: ${nextS.name})</span>` : '';
   $('meta').innerHTML =
-    `<span style="opacity:.75">${streakBit}${best?` &nbsp;·&nbsp; BEST <b>${best}</b>`:''}${asc>0?` &nbsp;·&nbsp; <span style="color:#ffd23f">ASC ${asc}</span>`:''}${dailyBestToday()?` &nbsp;·&nbsp; daily ${dailyBestToday()}`:''}</span>`;
+    `<span style="opacity:.75">${streakBit}${nextHint}${best?` &nbsp;·&nbsp; BEST <b>${best}</b>`:''}${asc>0?` &nbsp;·&nbsp; <span style="color:#ffd23f">ASC ${asc}</span>`:''}${dailyBestToday()?` &nbsp;·&nbsp; daily ${dailyBestToday()}`:''}</span>`;
 }
-function ascPerkHint(r){ return r===1?' (skin)':r===2?' (+1 starting life, except on the daily)':r===3?' (dot trail)':''; }
+function ascPerkHint(r){ return r===1?' (skin)':r===2?' (+1 starting life, except on the daily)':r===3?' (dot trail)'
+  :r===4?' (hearts grow back every 20 hits, except on the daily)':r===5?' (Chat Noir skin)':r===6?' (golden trail)':''; }
 function renderSkinRow(){
   const row=$('skinrow'); if(!row) return; row.innerHTML='';
   SKINS.forEach((sk,i)=>{ const b=document.createElement('button'); b.dataset.ui='1';
     const locked=!unlocked(i); b.className=locked?'lock':'';
-    b.innerHTML=`<span class="swatch" style="background:${sk.arc}"></span> ${locked?(sk.secret?'???':(sk.asc?('ASC '+sk.asc):('★'+sk.unlock))):sk.name}`;
+    b.innerHTML=`<span class="swatch" style="background:${sk.arc}"></span> ${locked?(sk.secret?'???':(sk.asc?('ASC '+sk.asc):(sk.streak?('🔥'+sk.streak):('★'+sk.unlock)))):sk.name}`;
     if(i===skinIdx) b.style.borderColor=sk.arc;
     b.onclick=e=>{ e.stopPropagation(); if(locked) return; skinIdx=i; localStorage.pulseSkin=i; renderSkinRow(); };
     row.appendChild(b); });
@@ -490,12 +535,13 @@ function renderSkinRow(){
 // Once you have found your feet (a best of 25), the first run of each day is the daily: one shared course, one board.
 // A newcomer's first runs are ordinary ones, with the opening grace the daily does not give.
 let dailyMode=best>=25 && !dailyBestToday(), dayKey=utcDay();
+let dailyAuto=dailyMode;   // true while the daily is the game's choice, not the player's: it then ends with the day's first daily run
 function refreshDailyBtn(){ const b=$('dailyBtn');
   if(b){ b.className=dailyMode?'on':''; b.textContent=dailyMode?'DAILY ✓':'DAILY'; }
   $('mode').textContent = dailyMode ? ('DAILY · '+utcDay()+(rivalTarget?(' · VS '+rivalTarget):(dailyBestToday()?(' · BEST '+dailyBestToday()):''))) : ''; }
 function wireModeButtons(){
   const db=$('dailyBtn'); if(db) db.onclick=e=>{ e.stopPropagation();
-    dailyMode=!dailyMode; if(!dailyMode) rivalTarget=0; refreshDailyBtn(); };
+    dailyMode=!dailyMode; dailyAuto=false; if(!dailyMode) rivalTarget=0; refreshDailyBtn(); };
   const vb=$('vsBtn'); if(vb) vb.onclick=e=>{ e.stopPropagation(); openVs(vb); };
   const sb=$('skinsBtn'); if(sb) sb.onclick=e=>{ e.stopPropagation();
     const row=$('skinrow'); if(row) row.classList.toggle('hidden'); };
@@ -514,7 +560,7 @@ function openVs(btn){
   box.classList.remove('hidden');
   const inp=$('vsIn'); if(rivalTarget) inp.value=rivalTarget; setTimeout(()=>inp.focus(),30);
   const go=()=>{ const v=parseInt(inp.value||'0',10);
-    if(v>0){ rivalTarget=v; dailyMode=true; } else rivalTarget=0;
+    if(v>0){ rivalTarget=v; dailyMode=true; dailyAuto=false; } else rivalTarget=0;
     box.classList.add('hidden'); refreshDailyBtn(); };
   $('vsGo').onclick=e=>{ e.stopPropagation(); go(); };
   inp.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter'){ e.preventDefault(); go(); } };
@@ -522,13 +568,14 @@ function openVs(btn){
 
 // ---- shared daily leaderboard + ghost racing ----
 // Rows hold only ids and scores; names are resolved per viewer and never stored.
-function fmtGhostBtn(b){ if(b) b.textContent='👻 '+(['OFF','LEADER','ME'][ghostMode]); }
+function fmtGhostBtn(b){ if(b){ b.textContent='👻 '+(['OFF','LEADER','ME'][ghostMode]);
+  b.classList.toggle('hidden',!DB); } }                       // no shared board on this host: no ghost to race, so no button
 function esc(s){ const d=document.createElement('div'); d.textContent=String(s); return d.innerHTML; }
 function myRank(){ const i=boardRows.findIndex(r=>r.id===myId); return i<0?0:i+1; }
 async function initCaps(){
   try{
     if(!(window.claude&&window.claude.use)){ renderBoard(); return; }
-    DB=await window.claude.use('db'); USER=await window.claude.use('user');
+    DB=await window.claude.use('db'); USER=await window.claude.use('user'); fmtGhostBtn($('ghostBtn'));
     if(USER){ try{ myId=await USER.id(); }catch(e){} }
     await refreshBoard();
     try{                                                   // were you passed while you were away?
@@ -536,7 +583,7 @@ async function initCaps(){
       if(seen&&seen.d===utcDay()&&r&&seen.r&&r>seen.r){
         const up=boardRows[r-2], me=boardRows[r-1];        // name only what is known: who sits just ahead now
         rankNote='▼ you slipped to #'+r+' today'+(up?(' — '+(boardNames[up.id]||'a rival')+' is '+(up.score-me.score)+' ahead'):'');
-        if(state===S.menu){ dailyMode=true; refreshDailyBtn(); }   // the run that answers it has to be one that counts
+        if(state===S.menu){ dailyMode=true; dailyAuto=false; refreshDailyBtn(); }   // the run that answers it has to be one that counts
       }
       if(r) localStorage.pulseRank=JSON.stringify({d:utcDay(),r:r});
     }catch(e){}
@@ -630,7 +677,19 @@ function updGchip(now){
 refreshMeta(); renderSkinRow();
 if(BDAY){ const t=document.querySelector('#msg .tag');
   if(t) t.insertAdjacentHTML('afterend','<p class="tag" style="color:#ffd23f;opacity:.9">🎂 17 MAY · BON ANNIVERSAIRE, ERIK</p>'); }
-setTimeout(()=>{ wireModeButtons(); refreshDailyBtn(); initCaps(); },0);
+// A challenge link (?vs=score&day=utc-day). Today's link sets up the same course with the score to beat; an older
+// one keeps the score as a rival on whatever run comes next, since that day's course is gone.
+function chalUrl(withDay){ if(!/^https?:$/.test(location.protocol)) return '';
+  return location.origin+location.pathname+'?vs='+score+(withDay?'&day='+utcDay():''); }
+function readChallenge(){
+  let v=0,day=''; try{ const q=new URLSearchParams(location.search); v=parseInt(q.get('vs')||'0',10)||0; day=q.get('day')||''; }catch(e){}
+  if(!(v>0) || v>9999999) return;
+  rivalTarget=v; const same=day===utcDay();
+  if(same){ dailyMode=true; dailyAuto=false; }
+  const t=document.querySelector('#msg .tag');
+  if(t) t.insertAdjacentHTML('afterend','<p class="tag" id="chal">⚔ CHALLENGE · beat '+v+(same?' on today’s course':'')+'</p>');
+}
+setTimeout(()=>{ readChallenge(); wireModeButtons(); refreshDailyBtn(); initCaps(); },0);
 
 // ---- state ----
 const S={menu:0,play:1,dying:2,dead:3};
@@ -709,7 +768,7 @@ function curSpeed(){ return 2.1 + (6.2-2.1)*(1-Math.exp(-hits/55)) + Math.max(0,
 function curHalf(){ return 0.13 + 0.29*Math.exp(-hits/120); }
 let splitEase=0;   // 0→1 over 0.6 s after a split, so the eyes get half a second to find both dots before the heat arrives
 function effSpeed(){ return speed*(overclockLeft>0?1.6:1)*(dots.length>1?1+0.4*splitEase:1); } // split play runs hotter — a wager, not insurance
-function exitMult(frac){ return Math.min(2.0, 0.8 + 1.2*Math.pow(frac,3)); } // calm centre (no parking lane); edge launches HOT
+function exitMult(frac){ return Math.min(hits<25?1.3:2.0, 0.8 + 1.2*Math.pow(frac,3)); } // calm centre (no parking lane); edge launches HOT, but never past 1.3× in a run's first 25 hits
 function nearestDot(){ let bi=0,bd=1e9;
   dots.forEach((dt,i)=>{ const d=Math.abs(angleDiff(dt.ang,targetA)); if(d<bd){ bd=d; bi=i; } });
   return {i:bi,d:bd}; }
@@ -748,11 +807,11 @@ function newTarget(){
       popText($('milestone'),'ECLIPSE',1.5,3); beep(196,0.5,'sine',0.12);
     } else if(!cometUsed && hits>=20 && rComet<0.007){
       cometActive=true; cometUsed=true;
-      popText($('chest'),'☄ COMET · ×10',1.35); chime(659,880);
+      popText($('chest'),'☄ COMET · ×10',1.35,3); chime(659,880);
     } else if(nextOverclock>0 && hits>=nextOverclock){
       overclockLeft=3; nextOverclock=hits+35+Math.floor(rOver*10);
       targetHalf=curHalf()*1.5*(TINY&&!dailyMode?1.15:1);
-      popText($('milestone'),'OVERCLOCK ×2',1.5);
+      popText($('milestone'),'OVERCLOCK ×2',1.5,2);
       beep(TICKF[1],0.06,'square',0.15); beep(TICKF[2],0.06,'square',0.15); beep(TICKF[3],0.09,'square',0.18);
     }
   }
@@ -771,7 +830,12 @@ const QUEST_POOL=[
   {type:'clean',need:15,reward:50,label:'15 hits, no graze'},
 ];
 function newQuest(){
-  const q=QUEST_POOL[Math.floor(qrng()*QUEST_POOL.length)];
+  if(!dailyMode && statRuns<2){ quest=null; updQuestHUD(); return; }     // the first two runs are about the ring; quests arrive on the third
+  let q=QUEST_POOL[Math.floor(qrng()*QUEST_POOL.length)];
+  if(!dailyMode && best<60 && q.type.indexOf('split')===0){              // no split errands while splitting is still new
+    const calm=QUEST_POOL.filter(x=>x.type.indexOf('split')!==0); q=calm[Math.floor(Math.random()*calm.length)]; }
+  if(q.type==='chain' && combo>q.need-6){ const need=5*Math.ceil((combo+8)/5);   // never a goal that is already met
+    q={...q,need,label:'Reach combo '+need}; }
   quest={...q,got:0,start:hits}; updQuestHUD();
 }
 function updQuestHUD(quiet){ const el=$('quest'); if(!el) return;
@@ -783,7 +847,7 @@ function checkQuest(){
   if(!quest||quest.got<quest.need) return;
   score+=quest.reward; led.quest+=quest.reward; $('score').textContent=score;
   questsDone++; runQuests++; localStorage.pulseQuests=questsDone;
-  popText($('combo'),'◆ QUEST · +'+quest.reward,1.25); chime(988,1319); buzz(15);
+  popText($('combo'),'◆ QUEST · +'+quest.reward,1.25,2); chime(988,1319); buzz(15);
   newQuest(); updNextGoal();
 }
 function myPosted(){ const m=boardRows.find(r=>r.id===myId); return m?(+m.score||0):0; }
@@ -807,7 +871,7 @@ function updZen(){ const el=$('zen'); if(!el) return;
 
 function start(){
   if(utcDay()!==dayKey){ dayKey=utcDay(); boardRows=[]; rankNote=''; refreshBoard();   // a new UTC day: a new course, a clean board
-    if(best>=25) dailyMode=true; }
+    if(best>=25){ dailyMode=true; dailyAuto=true; } }
   score=0; combo=0; hits=0; comboPeak=0;
   perfectStreak=0; sinceLife=0; jackpotHits=0; phase=0;
   runChests=0; runPerfects=0; runComets=0; runSplits=0;
@@ -838,7 +902,7 @@ function start(){
   newQuest(); updNextGoal(); refreshDailyBtn();
   $('score').textContent=0; $('score').style.color=''; state=S.play; updLives(); updMult();
   newTarget(); $('msg').classList.add('hidden');
-  splitEase=0; $('lives').classList.remove('last');
+  splitEase=0; $('lives').classList.remove('last'); lastHitAt=0; document.body.classList.add('play'); popQ=[]; popHold=0;
   if(!tutor.first && tutorOn()){ tutor.first=1; coach('TAP AS THE DOT CROSSES THE ARC','aim for the midpoint'); }
 }
 function reset(){
@@ -865,6 +929,7 @@ function bumpStreak(){
     else { streak=1; localStorage.pulseRest=''; }
     if(streak%7===0) localStorage.pulseRest='';
     localStorage.pulseStreak=streak; localStorage.pulseLastDay=today;
+    if(streak>streakMax){ streakMax=streak; localStorage.pulseStreakMax=streakMax; }
   }
 }
 
@@ -877,13 +942,38 @@ function ringBurst(color){ const n=TINY?20:40;
     particles.push({x:CX+Math.cos(a)*R,y:CY+Math.sin(a)*R,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1.2,color,r:rand(2,4)}); } }
 function shockwave(x,y,color){ shocks.push({x,y,r:R*0.12,a:0.9,color}); }
 const SATIE_VOICE={'SATIE!':'Satie !','LENT ET DOULOUREUX':'Lent et douloureux','GYMNOPÉDISTE':'Gymnopédiste','VELVET GENTLEMAN':'the Velvet Gentleman'};
+// One message per hit. Everything a tap wants to say is gathered; the most important is shown at once, anything worth
+// keeping (a reward or better) follows in turn, and chatter is dropped. Between hits, a lesser message also waits for
+// a greater one that is still on screen, whichever of the three lines it is on.
+let popBatch=null,popQ=[],popTimer=0,popHold=0,popHoldPrio=0,lastHitAt=0;
 function popText(el,txt,scale,prio=1){
+  if(popBatch){ popBatch.push({el,txt,scale,prio}); return; }
+  popShow(el,txt,scale,prio);
+}
+function popOffer(m,lead){                                 // lead: the most important thing its tap had to say
+  const nowT=performance.now();
+  if(nowT>=popHold || (lead && m.prio>=popHoldPrio)){ popShow(m.el,m.txt,m.scale,m.prio); popHold=nowT+600; popHoldPrio=m.prio; }
+  else if(m.prio>=2 && popQ.length<2) popQ.push(m);        // worth keeping: it takes the next free turn; chatter is dropped
+  if(popQ.length && !popTimer) popTimer=setTimeout(popDrain,Math.max(30,popHold-nowT+30));
+}
+function popDrain(){ popTimer=0; if(!popQ.length) return;
+  const nowT=performance.now();
+  if(nowT<popHold){ popTimer=setTimeout(popDrain,popHold-nowT+30); return; }
+  popQ.sort((x,y)=>y.prio-x.prio); const m=popQ.shift();
+  if(state===S.play || m.prio>=5){ popShow(m.el,m.txt,m.scale,m.prio); popHold=nowT+600; popHoldPrio=m.prio; }
+  if(popQ.length) popTimer=setTimeout(popDrain,650);
+}
+function flushPops(){
+  const b=popBatch; popBatch=null; if(!b||!b.length) return;
+  b.sort((x,y)=>y.prio-x.prio); b.forEach((m,i)=>popOffer(m,i===0));
+}
+function popShow(el,txt,scale,prio=1){
   const nowT=performance.now(), me={txt,scale,prio,at:nowT}, cur=el._cur;
   if(cur && el._until>nowT){                               // two messages at once: the greater shows now, the lesser straight after
     const lesser = prio<cur.prio ? me : (nowT-cur.at<250 ? cur : null);
     if(lesser && (!el._q || lesser.prio>=el._q.prio)) el._q=lesser;
     if(el._q){ clearTimeout(el._qt);
-      el._qt=setTimeout(()=>{ const q=el._q; el._q=null; if(q && state===S.play) popText(el,q.txt,q.scale,q.prio); },
+      el._qt=setTimeout(()=>{ const q=el._q; el._q=null; if(q && state===S.play) popShow(el,q.txt,q.scale,q.prio); },
         (prio<cur.prio ? el._until-nowT : 600)+40); }
     if(prio<cur.prio) return;
   }
@@ -906,8 +996,8 @@ function checkPalindrome(){
   if(DATES[score]){ palindromesSeen.add(score); popText($('chest'),DATES[score],1.25,2); chime(587.33,880); return; }
   const s=String(score);
   const pal = s===[...s].reverse().join(''), rep = /^(\d)\1+$/.test(s);
-  if(rep||score===404||(pal&&s.length>=4)){ palindromesSeen.add(score);    // rare on purpose: repdigits, 404, four-digit mirrors
-    const label = score===404 ? '✦ SCORE NOT FOUND ✦' : rep ? '✦ REPDIGIT '+score+' ✦' : '✦ PALINDROME '+score+' ✦';
+  if(score===404||(pal&&s.length>=4)){ palindromesSeen.add(score);    // rare on purpose: 404 and four-digit mirrors
+    const label = score===404 ? '✦ SCORE NOT FOUND ✦' : '✦ PALINDROME '+score+' ✦';
     // if a big callout (SPLIT, a milestone) is on screen right now, wait for it: one message at the centre at a time
     const ms=$('milestone'), wait = ms._until>performance.now() ? 520 : 0;
     setTimeout(()=>{ if(state!==S.play) return; popText($('chest'),label,1.25,0);
@@ -929,7 +1019,7 @@ function openChest(){
   if(quest&&quest.type==='chest'){ quest.got++; updQuestHUD(); checkQuest(); }
   updNextGoal(); buzz(15);
   $('score').textContent=score;
-  popText($('chest'), txt, 1.3);
+  popText($('chest'), txt, 1.3, 2);
   burst(px,py, roll<jp?'#ffd23f':'#7CFC9E', roll<jp?32:22);
   flash=0.35; flashColor=roll<jp?'255,210,63':'124,252,158'; chime(880,1174);
   nextChest = hits + 8 + Math.floor((cr?cr():rng())*8);
@@ -947,7 +1037,7 @@ function missedPass(){
     beep([440,392,329.63,293.66][missPasses-1],0.26,'triangle',missPasses>1?0.15:0.07);   // A, G, E, D: each loss a step lower, in key
     const reserve=ringReserve(missPasses);
     announceReserve(reserve.lastRotation?'Last rotation. The next missed arc costs a heart.':reserve.remaining+' chances remain.');
-    if(reserve.lastRotation) coach('LAST ROTATION','tap the arc to keep your heart',1);
+    if(reserve.lastRotation){ coach('LAST ROTATION','tap the arc to keep your heart',1); $('lives').classList.add('last'); }
     return;
   }
   ringHitAt=performance.now();
@@ -967,7 +1057,7 @@ function spendLife(){
 }
 // ---- the coach: short lines under the ring that teach by naming what just happened ----
 let tutor={early:0,late:0,split:0,first:0};
-function tutorOn(){ return !dailyMode && best<60 && statRuns<4; }
+function tutorOn(){ return best<60 && statRuns<4; }   // on the daily too: a newcomer may arrive by a challenge link
 function coach(head,sub,force){
   if(!force && !tutorOn()) return;
   const el=$('coach'); if(!el) return;
@@ -983,14 +1073,15 @@ function loseDot(i,px,py){
   lastActor=0; splitRun=0; zen=0; judgedIdx=0; lastRev=false; updZen(); tuneSlip();
   restoreReserve(); ringK=1;                              // a dot lost is a penalty paid: the ring is let out
   combo=Math.floor(combo/2); updMult(); perfectStreak=0;
-  popText($('combo'),'⧉ DOT LOST',1.2);
+  popText($('combo'),'⧉ DOT LOST'+(missKind?' · TOO '+missKind.toUpperCase():''),1.2,2);
   burst(px,py,'#ff8da1',16); shake=8; ringPulse=1; flash=0.25; flashColor='255,141,161';
   slowmoT=0.3; slowmoS=0.3; beep(220,0.2,'square',0.24); beep(165,0.15,'square',0.16); buzz(25);
   if(quest&&quest.type==='clean'){ quest.start=hits; quest.got=0; updQuestHUD(); }
   newTarget();
 }
 
-function tap(){
+function tap(){ popBatch=[]; try{ tapCore(); } finally{ flushPops(); } }
+function tapCore(){
   if(state===S.menu){ start(); return; }
   if(state===S.dead){
     if(performance.now()-deadAt<400) return;              // swallow the frantic last tap
@@ -1002,6 +1093,7 @@ function tap(){
 
   const ji = dots.length>1 ? Math.min(judgedIdx,dots.length-1) : 0;
   const dot=dots[ji], d=Math.abs(angleDiff(dot.ang,targetA));
+  if(d>targetHalf && performance.now()-lastHitAt<80) return;   // the second half of an accidental double tap is not a miss
   lastActor=ji;
   if(d>targetHalf) missKind = angleDiff(targetA,dot.ang)*dot.dir>0 ? 'early' : 'late';   // a miss is before the arc or after it
   const px=CX+Math.cos(dot.ang)*R, py=CY+Math.sin(dot.ang)*R;
@@ -1014,14 +1106,14 @@ function tap(){
     // the palindrome rule: before the midpoint bounces you back; past it carries you on
     const beforeMid = angleDiff(targetA,dot.ang)*dot.dir > 0;
     let didReverse=false, didSplit=false;
-    const rookie = !dailyMode && best<25 && hits<10;    // first-session grace: no splits in a run's opening ten hits (never on the daily)
+    const rookie = hits<10;                             // every run, for everyone: dead centre does not split in the opening ten hits
     if(perfect && dots.length===1 && !rookie){
       didSplit=true;                                      // dead centre: the dot splits in two
       dots=[{ang:dot.ang,dir:1},{ang:dot.ang,dir:-1}];
       splitRun=0; splitEase=0;
     } else if(!perfect && beforeMid){ dot.dir*=-1; didReverse=true; reversalGlow=1;
       beep(587.33,0.05,'sine',0.10); beep(440,0.1,'sine',0.10,0.07); }  // a falling D to A, in key: you turned around
-    hits++; combo++; comboPeak=Math.max(comboPeak,combo); sinceLife++; updMult();
+    hits++; combo++; comboPeak=Math.max(comboPeak,combo); sinceLife++; updMult(); lastHitAt=performance.now();
     if(missPasses>0){ ringK=1.06; beep(880,0.14,'sine',0.03+missPasses*0.012,0.05); }   // let go: the ring springs out past full size, then settles
     if(missPasses>0) restoreReserve();
     // first runs: name the rule the moment the player does it, once each
@@ -1033,7 +1125,7 @@ function tap(){
     let gain=(perfect?2:1)*(gold?3:1)*(1+Math.floor(combo/5)*0.5);
     if(jackpotHits>0){ gain*=2; jackpotHits--; }
     if(overclockLeft>0){ gain*=2; overclockLeft--; }
-    if(dots.length>1 && !didSplit){ gain*=1.5; }          // split pay: the wager's carrot
+    if(dots.length>1 && !didSplit){ gain*=2; }            // split pay: the wager's carrot (2×, so dead centre is nearer a fair bet)
     if(wasComet){ gain*=10; }
     gain=Math.round(gain);
     const plain=gain;
@@ -1047,7 +1139,7 @@ function tap(){
     if(!satieDone && tuneIdx===9){ satieDone=true;
       const slow=lent, pay=slow?176:88;                   // all eight near dead centre: the score's own marking, and double
       score+=pay; led.satie+=pay; satieLabel=slow?'♪ LENT ET DOULOUREUX':'♪ SATIE!';
-      popText($('milestone'),slow?'LENT ET DOULOUREUX':'SATIE!',slow?1.35:1.6,3); popText($('chest'),'♪ +'+pay,1.3);
+      popText($('milestone'),slow?'LENT ET DOULOUREUX':'SATIE!',slow?1.35:1.6,3); popText($('chest'),'♪ +'+pay,1.3,2);
       burst(px,py,'#ffd23f',30); shockwave(px,py,'#ffd23f'); flash=0.4; flashColor='255,210,63'; buzz([15,30,15,30]);
       [146.83,220,277.18,369.99].forEach((f,i)=>beep(f,slow?1.8:1.1,'sine',0.07,0.08+i*(slow?0.14:0.07))); }   // a D major seventh, rolled upward under the eighth note
     // GYMNOPÉDISTE — the whole piece, all 116 notes, without a single slip
@@ -1061,6 +1153,14 @@ function tap(){
     // an umbrella for every hundred hits without losing a heart (he left a great many of them behind)
     if(++dryHits>=100){ dryHits=0; runUmb++; statUmb++; try{ localStorage.pulseUmbrellas=statUmb; }catch(e){}
       score+=100; led.umb+=100; popText($('chest'),'☂ UMBRELLA · +100',1.3,2); chime(784,988); }
+    // (restored: these two blocks were lost in the build that added the easter eggs)
+    if(wasEclipse){ const bounty=25+combo; score+=bounty; led.ecl+=bounty;      // the silver target's bounty
+      popText($('chest'),'☀ +'+(gain+bounty),1.4,2);
+      flash=0.9; flashColor='255,255,240'; chime(523,659); beep(784,0.3,'sine',0.2); }
+    if(wasComet){ runComets++;                                                  // a comet caught
+      popText($('chest'),'☄ ×10 · +'+gain,1.4,3);
+      burst(px,py,'#ffd23f',40); flash=0.6; flashColor='140,220,255';
+      chime(523,784); beep(1046,0.25,'sine',0.2); }
     $('score').textContent=score;
     if(!dailyMode && !revenged && lastRunScore>=10 && score>lastRunScore && best!==lastRunScore){   // not on the daily: no one starts ahead
       revenged=true; score+=10; led.rev+=10; $('score').textContent=score; }   // quiet: it shows in the tally
@@ -1089,12 +1189,12 @@ function tap(){
     // split streak + zen lane
     if(dots.length>1 && !didSplit){ splitRun++; runSplitBest=Math.max(runSplitBest,splitRun);
       if(!splitRecordShown && runSplitBest>statSplitBest && runSplitBest>=5){ splitRecordShown=true;
-        popText($('combo'),'⧉ BEST RUN!',1.2); chime(988,1175); } }
+        chime(988,1175); } }                              // a personal best split run is heard, not announced
     if(frac<0.25){ zen++; runZenBest=Math.max(runZenBest,zen);
       if(zen===3){ popText($('combo'),'☯ ZEN · +5/hit',1.15); chime(523,659); }
       if(zen>=3){ score+=5; led.zen+=5; $('score').textContent=score; beep(1318,0.03,'sine',0.05); }
       if(!zenRecordShown && zen>Math.max(statZenBest,3)){ zenRecordShown=true;
-        popText($('combo'),'☯ ZEN BEST!',1.2); chime(1046,1319); }
+        chime(1046,1319); }                               // likewise a best zen streak
     } else zen=0;
     updZen();
     speed = curSpeed()*exitMult(frac);                    // calm centre exits, hot edge exits
@@ -1131,7 +1231,9 @@ function tap(){
         shockwave(px,py,skin().arc); slowmoT=0.07; slowmoS=0.05;
       }
     } else { perfectStreak=0; buzz(8); }
-    if(sinceLife>=25 && spare<3){ spare++; sinceLife=0; updLives(true); beep(1174.66,0.12,'sine',0.14); }   // a heart grows back every 25 hits
+    // a heart grows back every 25 hits (20 at Ascension 4, off the daily); at four hearts the count starts again, so nothing is banked
+    if(sinceLife>=((!dailyMode&&ascRank(lifetime)>=4)?20:25)){ sinceLife=0;
+      if(spare<3){ spare++; updLives(true); beep(1174.66,0.12,'sine',0.14); } }
     if(hits>=nextChest) openChest();
     const ph=Math.floor(hits/50);
     if(ph!==phase){ phase=ph; popText($('milestone'),'PHASE '+(phase+1),1.5,2);
@@ -1159,6 +1261,7 @@ function tap(){
     spare--; dryHits=0; updLives(true); loseDot(ji,px,py);   // wild tap while split: a life AND a dot, but the run lives
   } else if(dots.length===1 && spare>0){
     spendLife();                              // a miss, near or wild, costs a life; only the last one ends the run
+    popText($('combo'),missKind==='early'?'TOO EARLY':'TOO LATE',1.2,2);   // every miss is named
     burst(px,py,'#ff4d6d',10); shake=6; ringPulse=1; flash=0.22; flashColor='255,77,109';
     slowmoT=0.35; slowmoS=0.35; beep(200,0.18,'square',0.24); beep(150,0.12,'square',0.16); buzz(25);
     lastRev=false;
@@ -1226,7 +1329,7 @@ const TIPS={
   ring:'Each lap you let the arc pass costs one of the four dots at the centre. Any hit restores all four.',
   split:'Split dots run 40% faster. Your tap always belongs to the ringed dot.',
   early:'That tap came before the dot reached the arc. Wait until the dot is inside the glow.',
-  late:'The dot had already left the arc. Tap as it enters the glow, not as it leaves.'
+  late:'The dot had already left the arc. Tap a little sooner, while it is still inside the glow.'
 };
 function deathTip(){
   const di=deathInfo||{}, k = di.ring?'ring':(di.split?'split':di.kind);
@@ -1288,17 +1391,29 @@ function makeShareCard(){
   g.font='500 15px Segoe UI,sans-serif'; g.fillStyle='rgba(255,210,63,.85)';
   g.fillText((asc>0?('ASCENSION '+asc+'  ·  '):'')+'Day '+streak+' 🔥'+(statCrowns?('  ·  👑 '+statCrowns):'')+(statComets?('  ·  ☄ '+statComets):''),300,262);
   g.font='500 14px Segoe UI,sans-serif'; g.fillStyle='rgba(255,255,255,.5)';
-  g.fillText('can you beat it?',300,290);
+  g.fillText(/^https?:$/.test(location.protocol)?(location.host+location.pathname).replace(/^www\./,''):'can you beat it?',300,290);   // where to find it
   return c;
 }
-function shareCard(btn){
+function shareCard(btn,text,url){
   const c=makeShareCard();
   c.toBlob(blob=>{
-    if(navigator.clipboard&&window.ClipboardItem){
-      navigator.clipboard.write([new ClipboardItem({'image/png':blob})])
-        .then(()=>{ btn.textContent='CARD COPIED ✓'; })
-        .catch(()=>download(blob,btn));
-    } else download(blob,btn);
+    const copyCard=()=>{
+      if(navigator.clipboard&&window.ClipboardItem){
+        navigator.clipboard.write([new ClipboardItem({'image/png':blob})])
+          .then(()=>{ btn.textContent='CARD COPIED ✓'; })
+          .catch(()=>download(blob,btn));
+      } else download(blob,btn); };
+    // the phone's own share sheet first, carrying the card, the words and the challenge link; otherwise the card is copied or saved
+    try{
+      const data={title:'Satie',text:text||'Satie'}; if(url) data.url=url;
+      const file=new File([blob],'satie-'+score+'.png',{type:'image/png'});
+      if(navigator.canShare && navigator.canShare({files:[file]})) data.files=[file];
+      if(navigator.share && (data.files||data.url)){
+        navigator.share(data).then(()=>{ btn.textContent='SHARED ✓'; })
+          .catch(err=>{ if(!(err&&err.name==='AbortError')) copyCard(); });
+        return; }
+    }catch(e){}
+    copyCard();
   });
   function download(blob,btn){
     (async()=>{
@@ -1352,11 +1467,12 @@ function runTally(items,total,isBest){
 }
 
 function finalizeDeath(){
-  state=S.dead; deadAt=performance.now(); ringK=1;
+  state=S.dead; deadAt=performance.now(); ringK=1; document.body.classList.remove('play');
   const isBest=score>best;
   if(score>=10) bumpStreak();
   const ascBefore=ascRank(lifetime);
-  lifetime += score*(dailyMode?2:1);
+  const wasDaily=dailyMode, firstDaily=wasDaily && !dailyBestToday();   // the daily's doubled lifetime is paid once a day, on its first run
+  lifetime += score*(firstDaily?2:1);
   localStorage.pulseLifetime=lifetime;
   const ascNow=ascRank(lifetime);
   statChests+=runChests; statPerfects+=runPerfects; statComets+=runComets; statSplits+=runSplits;
@@ -1377,7 +1493,7 @@ function finalizeDeath(){
   const rankBefore=myRank();
   if(dailyMode){ const dk='pulseDaily_'+utcDay();
     if(score>+(localStorage[dk]||0)) localStorage[dk]=score;
-    dailyLine=' &nbsp;·&nbsp; daily best '+localStorage[dk];
+    dailyLine='daily best '+localStorage[dk];
     // post to the shared board (only if it improves today's best), then make the new rank an event
     const fs=score, tr=runTrace.slice(0,5000), sc=runScores.slice(0,1200);
     submitDaily(fs,tr,sc).then(()=>refreshBoard()).then(()=>{
@@ -1395,9 +1511,9 @@ function finalizeDeath(){
   justUnlocked=SKINS.filter((s,i)=>i>0&&unlocked(i)&&!unlockedBefore.has(i)).map(s=>s.name);
   snapshotUnlocks();
   let head,sub;
-  if(isBest&&score>0){ head='NEW BEST!'; sub='You beat your record'; }
+  if(isBest&&score>0){ head='NEW BEST!'; sub=''; }
   else if(best>0&&score>=best*0.8&&score<best){ head='SO CLOSE'; sub=(best-score)+' from your best'; }
-  else { head='GAME OVER'; sub='Best '+best; }
+  else { head='GAME OVER'; sub=''; }
   const mult=(1+Math.floor(comboPeak/5)*0.5).toFixed(1);
   const goldCss='color:#ffd23f;-webkit-text-fill-color:#ffd23f';
   let ghostLine='';
@@ -1407,7 +1523,10 @@ function finalizeDeath(){
   const shareBtnHtml=`<button data-ui id="shareBtn"${record?' class="pulse"':''}>SHARE CARD</button>`;
   const epiTxt=epitaph(isBest), tipTxt=deathTip();
   const hsAt = (hsName && hsQualifies(score)) ? hsInsert(hsName,score) : -1;   // initials are asked once; after that a high score files itself
-  const visitRuns=(statDeathsT/Math.max(1,statVisits)).toFixed(1), retryPct=Math.min(100,Math.round(100*statRetries/Math.max(1,statDeathsT-1)));
+  // the day's daily has been played: the next run is an ordinary one, unless the player asks for the daily again
+  if(dailyAuto && wasDaily && dailyBestToday()>0){ dailyMode=false; dailyAuto=false; }
+  const subLine=[sub,dailyLine].filter(Boolean).join(' &nbsp;·&nbsp; ');
+  const hsLine = hsAt>=0&&hsAt<HS_N ? `<p class="rankline">★ ${esc(hsName.trim())} · #${hsAt+1} on the high-score table</p>` : '';
   const m=$('msg'); m.classList.remove('hidden');
   // one breath: the score, what the game has to say about it, and a way back in. Everything else waits behind MORE.
   m.innerHTML=
@@ -1418,27 +1537,26 @@ function finalizeDeath(){
     musicLine(noteBestBefore)+
     `<p class="epi">“${epiTxt}”${epiSrc?`<span class="src">— Satie, ${epiSrc}</span>`:''}${epiNew?`<span class="src mk">✦ marking ${marksHeard.length} of ${MARKINGS.length} heard</span>`:''}</p>`+
     (tipTxt?`<p class="tip">${tipTxt}</p>`:'')+
-    `<p style="opacity:.55">${sub}${dailyLine}</p>`+
-    nearLine()+
-    (hsAt>=0&&hsAt<HS_N?`<p class="rankline">★ ${esc(hsName.trim())} · #${hsAt+1} on the high-score table</p>`:'')+
+    (subLine?`<p style="opacity:.55">${subLine}</p>`:'')+
     (restTaken?`<p style="opacity:.6">one rest taken · your streak continues at day ${streak}</p>`:'')+
     `<p class="rankline" id="rankline"></p>`+
     ghostLine+
     (rivalTarget?`<p style="${score>rivalTarget?goldCss:'color:#8cdcff;-webkit-text-fill-color:#8cdcff'};opacity:.85">${score>rivalTarget?'👑 CROWN TAKEN · ':'⚔ crown missed · '}${score} v ${rivalTarget}</p>`:'')+
-    (recordBroken?`<p style="${goldCss};opacity:.85">⚡ held the record zone for ${recordHits} hits</p>`:'')+
-    (runComets?`<p style="color:#8cdcff;-webkit-text-fill-color:#8cdcff;opacity:.85">☄ caught a comet</p>`:'')+
     (statRuns===840?`<p style="${goldCss}">✦ VEXATIONS · run 840. Satie asked for 840 repetitions. You may stop now.</p>`:'')+
     (justUnlocked.length?`<p style="${goldCss}">✦ SKIN UNLOCKED: ${justUnlocked.join(', ')}</p>`:'')+
     (ascNow>ascBefore?`<p style="${goldCss}">✦ ASCENSION ${ascNow} REACHED${ascPerkHint(ascNow)}</p>`:'')+
-    `<div class="row" data-ui>`+(record?shareBtnHtml:'')+
+    (justUnlocked.length||ascNow>ascBefore?'':nearLine())+       // one line about what comes next, and only when nothing was just won
+    `<div class="row cta-row" data-ui>`+(record?shareBtnHtml:'')+
       `<button data-ui id="againBtn">PLAY AGAIN ▸</button><button data-ui id="moreBtn">MORE</button><button data-ui id="hsBtn">HIGH SCORES</button></div>`+
     `<div id="more" class="hidden">`+
-      `<p style="opacity:.6">${tierFor(score)} &nbsp;·&nbsp; combo peaked ×${mult}${runSplits?' &nbsp;·&nbsp; ⧉ split ×'+runSplits+(runSplitBest?' (ran '+runSplitBest+' hits)':''):''}${runZenBest>=3?' &nbsp;·&nbsp; ☯ zen ×'+runZenBest:''}</p>`+
+      hsLine+
+      (recordBroken?`<p style="${goldCss};opacity:.85">⚡ held the record zone for ${recordHits} hits</p>`:'')+
+      (runComets?`<p style="color:#8cdcff;-webkit-text-fill-color:#8cdcff;opacity:.85">☄ caught a comet</p>`:'')+
+      `<p style="opacity:.6">Best ${best} &nbsp;·&nbsp; ${tierFor(score)} &nbsp;·&nbsp; combo peaked ×${mult}${runSplits?' &nbsp;·&nbsp; ⧉ split ×'+runSplits+(runSplitBest?' (ran '+runSplitBest+' hits)':''):''}${runZenBest>=3?' &nbsp;·&nbsp; ☯ zen ×'+runZenBest:''}</p>`+
       `<p style="opacity:.5;font-size:.9em">🔥 Day ${streak} &nbsp;·&nbsp; Lifetime ${lifetime} &nbsp;·&nbsp; 📦 ${statChests} &nbsp;·&nbsp; 🎯 ${statPerfects} &nbsp;·&nbsp; ◆ ${questsDone} &nbsp;·&nbsp; ⧉ ${statSplits}${statComets?' &nbsp;·&nbsp; ☄ '+statComets:''}${statUmb?' &nbsp;·&nbsp; ☂ '+statUmb:''}</p>`+
       `<p style="opacity:.5;font-size:.9em">♪ furthest note ${statNoteBest} / ${TUNE.length} &nbsp;·&nbsp; markings ${marksHeard.length} / ${MARKINGS.length}</p>`+
-      `<p style="opacity:.5;font-size:.9em">this visit ${sessRuns} run${sessRuns===1?'':'s'} &nbsp;·&nbsp; ${visitRuns} runs per visit &nbsp;·&nbsp; played again after ${retryPct}% of runs</p>`+
       `<div id="board"></div>`+
-      `<div class="row" data-ui>`+(record?'':shareBtnHtml)+`<button data-ui id="copyBtn">COPY TEXT</button></div>`+
+      `<div class="row" data-ui>`+(record?'':shareBtnHtml)+`<button data-ui id="copyBtn">COPY CHALLENGE</button></div>`+
       `<div class="row" data-ui><button data-ui id="dailyBtn">DAILY</button><button data-ui id="vsBtn">⚔ VS</button><button data-ui id="ghostBtn">👻</button></div>`+
       `<div class="row" id="skinrow" data-ui></div>`+
     `</div>`+
@@ -1446,14 +1564,18 @@ function finalizeDeath(){
   renderSkinRow(); wireModeButtons(); refreshDailyBtn(); renderBoard();
   $('againBtn').onclick=e=>{ e.stopPropagation(); reset(); };
   $('moreBtn').onclick=e=>{ e.stopPropagation(); $('more').classList.toggle('hidden'); };
-  $('shareBtn').onclick=e=>{ e.stopPropagation(); shareCard($('shareBtn')); };
-  $('copyBtn').onclick=e=>{ e.stopPropagation();
+  m.scrollTop=0;
+  // what a share says: the score, the day's course when there was one, and a link that sets the same challenge up
+  const shareWords=()=>{
     const sup = runSplitBest>=5?('⧉ survived '+runSplitBest+' split'):(runZenBest>=4?('☯ zen ×'+runZenBest):('combo ×'+mult));
-    const txt = crowned
+    return crowned
       ? `SATIE 👑 Took your crown on DAILY ${utcDay()} — ${score} v ${rivalTarget}. Reclaim it?${statCrowns>1?' (crowns ×'+statCrowns+')':''}`
-      : (dailyMode
+      : (wasDaily
         ? `SATIE DAILY ${utcDay()} — ${score} pts · ${tierFor(score)}. Same course for everyone, zero excuses. Beat me.`
-        : `SATIE · ${score} — ${tierFor(score)} · ${sup} 🎯 can you beat it?`);
+        : `SATIE · ${score} — ${tierFor(score)} · ${sup} 🎯 can you beat it?`); };
+  $('shareBtn').onclick=e=>{ e.stopPropagation(); shareCard($('shareBtn'),shareWords(),chalUrl(wasDaily)); };
+  $('copyBtn').onclick=e=>{ e.stopPropagation();
+    const u=chalUrl(wasDaily), txt=shareWords()+(u?' '+u:'');
     try{ navigator.clipboard.writeText(txt); $('copyBtn').textContent='COPIED ✓'; }catch(_){ $('copyBtn').textContent=txt; } };
   // the tally plays as the run adds itself up; it never blocks the way back in
   const items=[];
@@ -1474,10 +1596,17 @@ function finalizeDeath(){
 }
 
 // ---- 1980s arcade high-score table (restored from the Lovable build; same saved key, so old entries survive) ----
-const HS_KEY='palindromeArcade', HS_N=10;
+// The house scores follow the tier ladder, so a place on the table is earned over days, not on the first run. The table
+// has a new key for that; any scores the player filed on the old one are carried across the first time it is read.
+const HS_KEY='satieArcade', HS_OLD='palindromeArcade', HS_N=10;
+const HS_SEED=[['AMP!',3003],['TONY',2400],['ACE ',2000],['ZAP ',1500],['NEON',1200],['BYTE',900],['RAD ',750],['GG  ',550],['YOU?',400],['----',280]];
+const HS_OLD_SEED={'AMP!':250,'TONY':200,'ACE ':150,'ZAP ':120,'NEON':90,'BYTE':60,'RAD ':40,'GG  ':25,'YOU?':15,'----':5};
 function hsLoad(){
   try{ const t=JSON.parse(localStorage[HS_KEY]||'null'); if(Array.isArray(t)) return t; }catch(e){}
-  return [['AMP!',250],['TONY',200],['ACE ',150],['ZAP ',120],['NEON',90],['BYTE',60],['RAD ',40],['GG  ',25],['YOU?',15],['----',5]].map(r=>({n:r[0],s:r[1]}));
+  const t=HS_SEED.map(r=>({n:r[0],s:r[1]}));
+  try{ const old=JSON.parse(localStorage[HS_OLD]||'null');
+    if(Array.isArray(old)) old.forEach(r=>{ if(r && typeof r.s==='number' && HS_OLD_SEED[r.n]!==r.s) t.push({n:String(r.n),s:r.s}); }); }catch(e){}
+  t.sort((x,y)=>y.s-x.s); return t.slice(0,HS_N);
 }
 function hsSave(t){ try{ localStorage[HS_KEY]=JSON.stringify(t.slice(0,HS_N)); }catch(e){} }
 function hsOpen(){ const o=$('hsOv'); return !!o && !o.classList.contains('hidden'); }
@@ -1663,7 +1792,7 @@ function frame(now){
     // hot edges — the exit-speed map stays visible, gold included (deeper tint there)
     if(!eclipseActive && state===S.play){
       ctx.lineCap='round'; ctx.lineWidth=arcW*0.6;
-      ctx.strokeStyle=gold?'rgba(255,77,69,.5)':'rgba(255,122,69,.4)';
+      ctx.strokeStyle='rgba(255,48,64,.62)';              // one red for every skin and for gold: it has to read against Ember's orange and Classic's blue alike
       const eo=targetHalf-(ctx.lineWidth/2)/R, ei=Math.min(targetHalf*0.72,eo-0.002);
       ctx.beginPath(); ctx.arc(CX,CY,R,targetA-eo,targetA-ei); ctx.stroke();
       ctx.beginPath(); ctx.arc(CX,CY,R,targetA+ei,targetA+eo); ctx.stroke();
@@ -1679,7 +1808,8 @@ function frame(now){
         ctx.fillStyle='rgba(255,255,255,'+(0.06+0.05*Math.sin(now/180))+')';
         ctx.fillText(nm,CX,CY+R*0.18); }
     }
-    trail.forEach(t=>{ ctx.globalAlpha=Math.max(0,t.a); ctx.fillStyle=cometActive?'#8cdcff':sk.dot;
+    const trailCol=cometActive?'#8cdcff':(ascRank(lifetime)>=6?'#ffd23f':sk.dot);   // Ascension 6: the trail runs gold
+    trail.forEach(t=>{ ctx.globalAlpha=Math.max(0,t.a); ctx.fillStyle=trailCol;
       ctx.beginPath(); ctx.arc(t.x,t.y,cometActive?5:4,0,Math.PI*2); ctx.fill(); });
     ctx.globalAlpha=1;
     vtrail.forEach(t=>{ ctx.globalAlpha=Math.max(0,t.a); ctx.fillStyle=sk.dot;
@@ -1760,12 +1890,23 @@ requestAnimationFrame(frame);
 // ---- input ----
 function furnStop(){ furnT=0; if(furnOn){ furnOn=false; const f=$('furn'); if(f) f.style.opacity=0; } }
 // one pointer path for mouse, pen and touch: no synthetic-mouse double taps on hybrid devices
+// In play, a touch is a tap the instant it lands. On the title and game-over screens a touch may be the start of a
+// scroll, so it counts as a tap only when it lifts again without having moved: those screens scroll, and a swipe
+// never starts a run.
+let pend=null;
 function onDown(e){ furnStop(); if(e.target.closest&&e.target.closest('[data-ui]')) return;
   if(e.pointerType==='mouse'&&e.button!==0) return;
+  if(state!==S.play && e.pointerType && e.pointerType!=='mouse'){
+    pend={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),top:$('msg').scrollTop}; return; }
   e.preventDefault(); if(AC&&AC.state==='suspended')AC.resume(); tap(); }
-if(window.PointerEvent) window.addEventListener('pointerdown',onDown,{passive:false});
+function onUp(e){ const p=pend; pend=null; if(!p || e.pointerId!==p.id || state===S.play) return;
+  if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>12 || performance.now()-p.t>700 || Math.abs($('msg').scrollTop-p.top)>2) return;
+  if(e.target.closest&&e.target.closest('[data-ui]')) return;
+  if(AC&&AC.state==='suspended')AC.resume(); tap(); }
+if(window.PointerEvent){ window.addEventListener('pointerdown',onDown,{passive:false});
+  window.addEventListener('pointerup',onUp); window.addEventListener('pointercancel',()=>{ pend=null; }); }
 else { window.addEventListener('mousedown',onDown); window.addEventListener('touchstart',onDown,{passive:false}); }
-window.addEventListener('touchstart',e=>{ if(!(e.target.closest&&e.target.closest('[data-ui]'))) e.preventDefault(); },{passive:false});   // no scroll/zoom from play taps
+window.addEventListener('touchstart',e=>{ if(state===S.play && !(e.target.closest&&e.target.closest('[data-ui]'))) e.preventDefault(); },{passive:false});   // no scroll/zoom from play taps
 $('snd').onclick=e=>{ e.stopPropagation(); try{ audio(); if(AC.state==='suspended') AC.resume(); }catch(_){} setMuted(!muted); };
 setMuted(muted);
 window.addEventListener('keydown',e=>{ furnStop();

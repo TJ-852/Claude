@@ -1,7 +1,8 @@
 # SATIE
 
 A one-tap arcade game in a single self-contained HTML file. No build, no
-dependencies, no server — open `index.html` in any browser and play.
+dependencies, no server — open `index.html` in any browser and play, or
+upload it to any web host as it is.
 It plays Erik Satie's *Gymnopédie No. 1* as you play, and is named for him.
 *(Formerly Palindrome, and before that PULSE; saved progress carries over.)*
 
@@ -14,17 +15,21 @@ It plays Erik Satie's *Gymnopédie No. 1* as you play, and is named for him.
     the way it came.
   - Tap **after the midpoint** → the dot **carries on**.
   - Tap **dead centre** → the dot **⧉ SPLITS** into two dots orbiting in
-    opposite directions. Split play runs faster on tighter arcs and pays ×1.5.
-    A near-miss costs a dot; a wild tap costs a dot and a life.
+    opposite directions. Split play runs faster on tighter arcs and pays ×2.
+    A near-miss costs a dot; a wild tap costs a dot and a life. In every
+    run's first ten hits, dead centre does not split.
 - **Exit speed is proportional to your distance from the midpoint**: centre
-  taps leave calm and slow, edge taps leave hot and fast. Precision is the
-  brake; sloppiness is the accelerator.
+  taps leave calm and slow, edge taps leave hot and fast (up to 2×, but
+  never past 1.3× in a run's first 25 hits). Precision is the brake;
+  sloppiness is the accelerator.
 - **Lives are hearts** ❤️. You start with three. With one dot, any miss, near
-  or wild, costs a heart; the run ends when the last one goes. A heart grows
-  back every 25 hits (four at most), and chests can hold one.
-- **Your first runs are gentler**: until your best reaches 25, the first ten
-  hits of a run cannot split the dot, and your first run of the day is an
-  ordinary one rather than the daily.
+  or wild, costs a heart and is named (TOO EARLY, TOO LATE); the run ends
+  when the last one goes. A heart grows back every 25 hits (four at most;
+  nothing is banked while you are full), and chests can hold one. The second
+  half of an accidental double tap is ignored.
+- **Your first runs are gentler**: a coach names each rule the first time
+  you use it, quests wait until your third run, and until your best reaches
+  25 your first run of the day is an ordinary one rather than the daily.
 - **The run plays Satie.** Each hit sounds the next note of Erik Satie's
   *Gymnopédie No. 1* (1888, public domain; pitches transcribed from the
   Mutopia Project engraving), so playing well plays the tune: all 116 notes,
@@ -66,23 +71,31 @@ It plays Erik Satie's *Gymnopédie No. 1* as you play, and is named for him.
 
 ## Progression
 
-- **Tiers** — NOVICE → ROOKIE (150) → SHARPSHOOTER (400) → MARKSMAN (750) →
-  SNIPER (1200) → LEGEND (2000) → PALINDROME (3003). The rungs are spaced by
-  how far players really get: a first run lands near 150, an expert near 2000.
+- **Tiers** — LISTENER → STUDENT (150) → ACCOMPANIST (400) → SOLOIST (750) →
+  VIRTUOSO (1200) → MAESTRO (2000) → PALINDROME (3003). The rungs are spaced
+  by how far players really get.
 - **Skins** — unlocked at best-score 150 / 400 / 750 / 1200 / 2000 / 3003.
   Skins earned under the earlier, lower thresholds are kept.
-- **Daily run** — a date-seeded deterministic layout with its own best; pays 2× lifetime
-- **Streak** — consecutive days played (runs of 10+ points count)
-- **Ascension** — lifetime score unlocks ranks at 500 / 1000 / 2000 / 4000 / 8000 / 16000
-  with real perks: rank 1 = exclusive *Ascendant* skin, rank 2 = one more starting
-  life (not on the daily), rank 3 = dot trail
-- **Share** — a rendered PNG score card, copied to the clipboard
+- **Daily run** — a date-seeded deterministic layout with its own best. The
+  day's first daily run pays 2× lifetime; after it, the next run is an
+  ordinary one unless you choose the daily again.
+- **Streak** — consecutive days played (runs of 10+ points count), with one
+  missed day forgiven. Reaching 3, 7 and 14 days unlocks the *Candle*,
+  *Absinthe* and *Nocturne* skins, kept once earned.
+- **Ascension** — lifetime score unlocks nine ranks, from 500 doubling to
+  128,000. Rank 1 = *Ascendant* skin, 2 = one more starting life, 3 = dot
+  trail, 4 = hearts grow back every 20 hits, 5 = *Chat Noir* skin, 6 = the
+  trail runs gold. The life and regrowth perks are off on the daily.
+- **High scores** — an arcade table with initials, kept on the device. Its
+  house scores follow the tier ladder (280 to 3003).
 
 Everything persists in `localStorage`.
 
-The in-play HUD is set in *Press Start 2P*, a 1980s arcade face loaded from
-Google Fonts; offline it falls back to a plain monospace and the game is
-otherwise unaffected.
+The game speaks in *Space Grotesk* and Satie in *Cormorant Garamond* italic,
+both loaded from Google Fonts; offline they fall back to system faces.
+
+**Messages.** A tap says one thing at a time: the most important message
+shows at once, rewards take the next free turn, and chatter is dropped.
 
 ## Surprise & delight
 
@@ -181,11 +194,17 @@ outside it can read the board but not write to it.
   protocol. A friend sends "DAILY 2026-11-11 — 247. Beat me."; you tap VS,
   enter 247, and play the identical daily with a 👑 pace chip. Pass them
   mid-run for a **CROWN TAKEN** celebration, a persistent 👑 crown count,
-  and a pre-written counter-challenge in COPY TEXT ("Reclaim it?") — every
-  resolved challenge mints the next one.
+  and a pre-written counter-challenge ("Reclaim it?") — every resolved
+  challenge mints the next one.
+- **Challenge links** — every share carries a link of the form
+  `?vs=247&day=2026-12-6`. Opened the same UTC day, it sets up that day's
+  course with the score to beat; opened later, it keeps the score as a
+  rival on an ordinary run. COPY CHALLENGE copies the words and the link;
+  SHARE CARD opens the phone's own share sheet with the card, the words and
+  the link, and falls back to copying or saving the card.
 - **Share card** — draws *where you died* on the ring (the curiosity
-  hook), your best superlative, and your crown count. The SHARE button
-  pulses only on record-break deaths — never on ordinary ones.
+  hook), your best superlative, your crown count and the game's address.
+  The SHARE button pulses only on record-break deaths.
 
 ## The tally
 
@@ -207,12 +226,14 @@ the game degrades silently to visual-only feedback.)
 
 ## How it was designed
 
-Built across eighteen iterations by an agent-council design loop: three tester
+Built across nineteen iterations by an agent-council design loop: three tester
 agents (fun, challenge, reward) critique each build independently, an
 orchestrator synthesizes a ranked plan, the next build implements it, and
 every build is verified end-to-end in a real browser before committing.
-Council scores across rounds: Fun 6.5 → 8.5, Challenge 4 → 7, Reward 4 → 8.5
-(the scale was reset at the v7 redesign).
+Council scores across rounds: Fun 6.5 → 8.5, Challenge 4 → 7.5, Reward 4 → 8.5
+(the scale was reset at the v7 redesign). The most recent round, on the build
+hosted at the owner's site, scored Fun 8.0, Challenge 7.5, Reward 7.5 before
+its fixes; `agent-council.md` at the repository root describes the process.
 The v7 redesign (the palindrome rule: player-written direction, splits, and
 distance-proportional exit speed) replaced the old pre-announced forced
 reversals. Each round's plan is recorded in the commit history.
