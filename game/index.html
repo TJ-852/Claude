@@ -679,7 +679,8 @@ if(BDAY){ const t=document.querySelector('#msg .tag');
   if(t) t.insertAdjacentHTML('afterend','<p class="tag" style="color:#ffd23f;opacity:.9">🎂 17 MAY · BON ANNIVERSAIRE, ERIK</p>'); }
 // A challenge link (?vs=score&day=utc-day). Today's link sets up the same course with the score to beat; an older
 // one keeps the score as a rival on whatever run comes next, since that day's course is gone.
-function chalUrl(withDay){ if(!/^https?:$/.test(location.protocol)) return '';
+const EMBEDDED=!!(window.claude&&window.claude.use);   // inside a claude.ai artifact the page's own address is a sandbox, not a link anyone can open
+function chalUrl(withDay){ if(EMBEDDED || !/^https?:$/.test(location.protocol)) return '';
   return location.origin+location.pathname+'?vs='+score+(withDay?'&day='+utcDay():''); }
 function readChallenge(){
   let v=0,day=''; try{ const q=new URLSearchParams(location.search); v=parseInt(q.get('vs')||'0',10)||0; day=q.get('day')||''; }catch(e){}
@@ -1391,7 +1392,7 @@ function makeShareCard(){
   g.font='500 15px Segoe UI,sans-serif'; g.fillStyle='rgba(255,210,63,.85)';
   g.fillText((asc>0?('ASCENSION '+asc+'  ·  '):'')+'Day '+streak+' 🔥'+(statCrowns?('  ·  👑 '+statCrowns):'')+(statComets?('  ·  ☄ '+statComets):''),300,262);
   g.font='500 14px Segoe UI,sans-serif'; g.fillStyle='rgba(255,255,255,.5)';
-  g.fillText(/^https?:$/.test(location.protocol)?(location.host+location.pathname).replace(/^www\./,''):'can you beat it?',300,290);   // where to find it
+  g.fillText(!EMBEDDED&&/^https?:$/.test(location.protocol)?(location.host+location.pathname).replace(/^www\./,''):'can you beat it?',300,290);   // where to find it
   return c;
 }
 function shareCard(btn,text,url){
